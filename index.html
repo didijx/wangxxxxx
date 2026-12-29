@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄专注 · 环形计时器</title>
+<style>
+  :root{
+    --bg:#100c08;
+    --card:#1a140e;
+    --line:#2e2418;
+    --text:#f4e7d6;
+    --muted:#a08a71;
+    --amber:#f5a524;
+    --amber-soft:#7a4b12;
+    --mint:#7fd8bd;
+    --rose:#e8737a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(700px 420px at 50% -8%, rgba(245,165,36,.20), transparent 65%),
+      radial-gradient(500px 320px at 100% 100%, rgba(232,115,122,.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Iowan Old Style","Palatino Linotype",Georgia,"Songti SC","Noto Serif SC",serif;
+    display:flex;flex-direction:column;align-items:center;
+    padding:20px 16px 60px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .top{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .back{
+    display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--muted);font-size:13px;
+    border:1px solid var(--line);padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.02);
+    font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;
+    transition:transform .16s,color .16s,border-color .16s;
+  }
+  .back:hover{color:var(--amber);border-color:#4a3418}
+  .back:active{transform:scale(.94)}
+  .day{font-size:12px;color:#6b5741;letter-spacing:.12em;font-family:ui-monospace,Menlo,monospace}
+
+  .tabs{display:flex;gap:6px;width:100%;max-width:520px;background:#160f0a;border:1px solid var(--line);border-radius:999px;padding:5px;margin-bottom:22px}
+  .tab{
+    flex:1;text-align:center;padding:8px 4px;border-radius:999px;cursor:pointer;font-size:13px;
+    color:var(--muted);background:none;border:0;font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;
+    transition:background .18s,color .18s,transform .14s;
+  }
+  .tab:active{transform:scale(.95)}
+  .tab.on{background:var(--amber);color:#221503;font-weight:700}
+
+  .dial{position:relative;width:min(320px,78vw);aspect-ratio:1;margin:4px 0 10px}
+  svg{width:100%;height:100%;display:block}
+  .ring-bg{fill:none;stroke:#241a11;stroke-width:11}
+  .ring-fg{fill:none;stroke:var(--amber);stroke-width:11;stroke-linecap:round;transition:stroke-dashoffset .28s linear,stroke .3s}
+  .center{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    pointer-events:none;
+  }
+  .time{
+    font-size:clamp(46px,13vw,64px);font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;
+    font-weight:500;
+  }
+  .phase{margin-top:10px;font-size:11px;letter-spacing:.26em;color:var(--muted);text-transform:uppercase;font-family:ui-monospace,Menlo,monospace}
+  .task-line{margin-top:6px;font-size:13px;color:#8d7257;max-width:74%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic}
+
+  .controls{display:flex;gap:10px;align-items:center;margin:8px 0 6px}
+  .btn{
+    font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;font-size:14px;cursor:pointer;
+    border:1px solid var(--line);background:#1b140e;color:var(--text);padding:11px 20px;border-radius:999px;
+    transition:transform .14s,background .16s,border-color .16s;
+  }
+  .btn:hover{border-color:#4a3418;background:#221809}
+  .btn:active{transform:scale(.94)}
+  .btn.main{background:var(--amber);color:#221503;border-color:var(--amber);font-weight:700;min-width:132px}
+  .btn.main:hover{background:#ffb733}
+  .btn.round{padding:11px 14px}
+
+  .dots{display:flex;gap:7px;margin:14px 0 6px;height:10px}
+  .dot{width:9px;height:9px;border-radius:50%;border:1.5px solid #4a3418;background:transparent;transition:background .2s}
+  .dot.done{background:var(--amber);border-color:var(--amber)}
+  .cap{font-size:12px;color:#6b5741}
+
+  .panel{
+    width:100%;max-width:520px;margin-top:26px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent);
+    border:1px solid var(--line);border-radius:18px;padding:16px 18px;
+  }
+  .panel h2{
+    font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;
+    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:600;
+  }
+  .field{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .field label{flex:none;width:88px;font-size:13px;color:var(--muted);font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif}
+  .field input[type=text]{
+    flex:1;min-width:0;background:#120d08;border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;font-size:13px;padding:9px 12px;outline:none;
+  }
+  .field input[type=text]:focus{border-color:var(--amber-soft)}
+  .field input[type=number]{
+    width:70px;background:#120d08;border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-family:ui-monospace,Menlo,monospace;font-size:13px;padding:9px 10px;outline:none;text-align:center;
+  }
+  .field input[type=number]:focus{border-color:var(--amber-soft)}
+  .field .unit{font-size:12px;color:#6b5741}
+
+  .log{list-style:none;margin:0;padding:0;max-height:190px;overflow:auto}
+  .log li{
+    display:flex;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid #1f1810;font-size:13px;
+  }
+  .log li:last-child{border-bottom:0}
+  .log .t{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#6b5741;flex:none}
+  .log .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d8c3a7}
+  .log .len{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--amber)}
+  .log .empty{color:#5a4a38;border:0;font-style:italic}
+  .totals{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted);font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .totals b{color:var(--amber);font-family:ui-monospace,Menlo,monospace}
+  .keyhint{font-size:11px;color:#4d3f31;margin-top:16px;text-align:center;font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;
+    background:var(--amber);color:#221503;font-size:13px;font-weight:700;padding:10px 18px;border-radius:99px;
+    transition:.22s;pointer-events:none;font-family:-apple-system,"Segoe UI","Noto Sans SC",sans-serif;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="day">FOCUS / TIMER</span>
+  <span class="day" id="dayLabel"></span>
+</div>
+
+<div class="tabs" id="tabs">
+  <button class="tab on" data-mode="focus">专注 25′</button>
+  <button class="tab" data-mode="short">短休 5′</button>
+  <button class="tab" data-mode="long">长休 15′</button>
+</div>
+
+<div class="dial">
+  <svg viewBox="0 0 300 300" aria-hidden="true">
+    <circle class="ring-bg" cx="150" cy="150" r="132"></circle>
+    <circle class="ring-fg" id="ring" cx="150" cy="150" r="132" transform="rotate(-90 150 150)"
+            stroke-dasharray="829.38" stroke-dashoffset="0"></circle>
+  </svg>
+  <div class="center">
+    <div class="time" id="time">25:00</div>
+    <div class="phase" id="phase">FOCUS</div>
+    <div class="task-line" id="currentTask"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn main" id="startBtn">开始</button>
+  <button class="btn round" id="resetBtn" title="重置 (R)">↺</button>
+  <button class="btn round" id="skipBtn" title="跳过 (S)">⏭</button>
+</div>
+<div class="dots" id="dots"></div>
+<div class="cap" id="cycleCap">第 1 个番茄 · 每 4 个后长休</div>
+
+<div class="panel">
+  <h2>本轮任务</h2>
+  <div class="field">
+    <label for="taskInput">要做什么</label>
+    <input type="text" id="taskInput" placeholder="写清楚一点，收尾时更好复盘" maxlength="60">
+  </div>
+
+  <h2 style="margin-top:18px">时长设置（分钟）</h2>
+  <div class="field">
+    <label>专注</label><input type="number" id="dFocus" min="1" max="120" value="25"><span class="unit">分</span>
+    <label style="width:auto;margin-left:8px">短休</label><input type="number" id="dShort" min="1" max="60" value="5">
+  </div>
+  <div class="field">
+    <label>长休</label><input type="number" id="dLong" min="1" max="90" value="15">
+    <label style="width:auto;margin-left:8px">长休间隔</label><input type="number" id="dEvery" min="2" max="10" value="4">
+  </div>
+</div>
+
+<div class="panel">
+  <h2>今天的记录</h2>
+  <ul class="log" id="log"><li class="empty">还没有完成的番茄</li></ul>
+  <div class="totals">
+    <span>完成 <b id="cntPomo">0</b> 个番茄 · 专注 <b id="cntMin">0</b> 分钟</span>
+    <span id="clearLog" style="cursor:pointer;text-decoration:underline;text-underline-offset:3px">清空记录</span>
+  </div>
+</div>
+
+<div class="keyhint">空格 开始/暂停 · R 重置 · S 跳过 · 到点会有提示音</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var STORE_KEY='pomo.settings.v1', LOG_KEY='pomo.log.v1';
+  var LS_OK = (function(){ try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); return true;}catch(e){ return false; } })();
+
+  var el={
+    time:document.getElementById('time'),
+    phase:document.getElementById('phase'),
+    ring:document.getElementById('ring'),
+    ringLen:829.38,
+    startBtn:document.getElementById('startBtn'),
+    resetBtn:document.getElementById('resetBtn'),
+    skipBtn:document.getElementById('skipBtn'),
+    tabs:document.getElementById('tabs'),
+    dots:document.getElementById('dots'),
+    cycleCap:document.getElementById('cycleCap'),
+    taskInput:document.getElementById('taskInput'),
+    currentTask:document.getElementById('currentTask'),
+    dFocus:document.getElementById('dFocus'),
+    dShort:document.getElementById('dShort'),
+    dLong:document.getElementById('dLong'),
+    dEvery:document.getElementById('dEvery'),
+    log:document.getElementById('log'),
+    cntPomo:document.getElementById('cntPomo'),
+    cntMin:document.getElementById('cntMin'),
+    dayLabel:document.getElementById('dayLabel'),
+    toast:document.getElementById('toast')
+  };
+  var R=el.ringLen;
+
+  var settings={focus:25,short:5,long:15,every:4};
+  var state={
+    mode:'focus',
+    remain:settings.focus*60*1000,
+    total:settings.focus*60*1000,
+    running:false,
+    endsAt:0,
+    raf:null,
+    pomosDone:0
+  };
+  var audioCtx=null;
+
+  function saveSettings(){
+    if(!LS_OK) return;
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(settings)); }catch(e){}
+  }
+  function loadSettings(){
+    if(!LS_OK) return;
+    try{
+      var raw=localStorage.getItem(STORE_KEY);
+      if(raw){
+        var s=JSON.parse(raw);
+        ['focus','short','long','every'].forEach(function(k){
+          var v=parseInt(s[k],10);
+          if(v>0) settings[k]=v;
+        });
+      }
+    }catch(e){}
+  }
+  function loadLog(){
+    if(!LS_OK) return [];
+    try{ return JSON.parse(localStorage.getItem(LOG_KEY)||'[]')||[]; }catch(e){ return []; }
+  }
+  function saveLog(list){
+    if(!LS_OK) return;
+    try{ localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(0,300))); }catch(e){}
+  }
+
+  function todayKey(d){
+    d=d||new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+
+  function minutesFor(mode){
+    return mode==='focus'?settings.focus:(mode==='short'?settings.short:settings.long);
+  }
+  function modeLabel(mode){
+    return mode==='focus'?'FOCUS':(mode==='short'?'SHORT BREAK':'LONG BREAK');
+  }
+  function modeColor(mode){
+    return mode==='focus'?'#f5a524':(mode==='short'?'#7fd8bd':'#e8737a');
+  }
+
+  function setMode(mode){
+    if(state.running) return;
+    state.mode=mode;
+    state.total=minutesFor(mode)*60*1000;
+    state.remain=state.total;
+    Array.prototype.forEach.call(el.tabs.children,function(b){
+      b.classList.toggle('on', b.getAttribute('data-mode')===mode);
+    });
+    paint();
+  }
+
+  function fmt(ms){
+    var s=Math.max(0,Math.ceil(ms/1000));
+    var m=Math.floor(s/60), sec=s%60;
+    return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');
+  }
+
+  function paint(){
+    var timeText=fmt(state.remain);
+    el.time.textContent=timeText;
+    document.title=timeText+' · 番茄专注';
+    var c=state.total>0 ? Math.max(0,Math.min(1,state.remain/state.total)) : 0;
+    el.ring.style.stroke=c===0?'#2a1e12':modeColor(state.mode);
+    el.ring.style.strokeDashoffset=String(R*(1-c));
+    el.phase.textContent=modeLabel(state.mode);
+    el.phase.style.color=modeColor(state.mode);
+    el.startBtn.textContent=state.running?'暂停':'开始';
+    el.startBtn.style.background=state.running?'#2a1e12':modeColor(state.mode);
+    el.startBtn.style.color=state.running?'#f4e7d6':'#221503';
+    el.startBtn.style.borderColor=state.running?'#3c2c19':modeColor(state.mode);
+    var every=settings.every;
+    var html='';
+    for(var i=0;i<every;i++){
+      var done = (state.pomosDone % every) > i || (state.pomosDone>0 && state.pomosDone%every===0 && state.mode!=='focus');
+      html+='<span class="dot'+(i<(state.pomosDone%every)?' done':'')+'"></span>';
+    }
+    el.dots.innerHTML=html;
+    var cur=(state.pomosDone%settings.every)+1;
+    el.cycleCap.textContent='第 '+cur+' 个番茄 · 每 '+settings.every+' 个后长休';
+    el.currentTask.textContent=el.taskInput.value.trim();
+  }
+
+  function tick(){
+    if(!state.running) return;
+    var left=state.endsAt-Date.now();
+    if(left<=0){
+      state.remain=0; paint();
+      finish();
+      return;
+    }
+    state.remain=left;
+    paint();
+    state.raf=requestAnimationFrame(tick);
+  }
+
+  function start(){
+    if(state.running) return;
+    if(state.remain<=0) state.remain=state.total;
+    state.endsAt=Date.now()+state.remain;
+    state.running=true;
+    paint();
+    state.raf=requestAnimationFrame(tick);
+  }
+  function pause(){
+    if(!state.running) return;
+    state.running=false;
+    cancelAnimationFrame(state.raf);
+    state.remain=Math.max(0,state.endsAt-Date.now());
+    paint();
+  }
+  function reset(){
+    state.running=false;
+    cancelAnimationFrame(state.raf);
+    state.total=minutesFor(state.mode)*60*1000;
+    state.remain=state.total;
+    paint();
+  }
+
+  function beep(){
+    try{
+      if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      var ctx=audioCtx;
+      [0,0.28,0.56].forEach(function(offset,i){
+        var osc=ctx.createOscillator(), gain=ctx.createGain();
+        osc.type='sine';
+        osc.frequency.value=i===2?880:660;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime+offset);
+        gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime+offset+0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+offset+0.24);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime+offset);
+        osc.stop(ctx.currentTime+offset+0.26);
+      });
+    }catch(e){}
+  }
+
+  function toast(msg,color){
+    el.toast.textContent=msg;
+    el.toast.style.background=color||'#f5a524';
+    el.toast.style.color=color==='#7fd8bd'?'#04241d':'#221503';
+    el.toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t=setTimeout(function(){el.toast.classList.remove('show');},2200);
+  }
+
+  function record(mode, mins){
+    var list=loadLog();
+    list.unshift({ts:Date.now(), mode:mode, min:mins, task:el.taskInput.value.trim()});
+    saveLog(list);
+    renderLog();
+  }
+
+  function finish(){
+    state.running=false;
+    cancelAnimationFrame(state.raf);
+    var mode=state.mode, mins=minutesFor(mode);
+    if(mode==='focus'){
+      state.pomosDone++;
+      record('focus', mins);
+      beep();
+      toast('计时结束 · 记下这个番茄，休息一下');
+      var next = (state.pomosDone%settings.every===0)?'long':'short';
+      state.mode=next;
+      state.total=minutesFor(next)*60*1000;
+      state.remain=state.total;
+      Array.prototype.forEach.call(el.tabs.children,function(b){
+        b.classList.toggle('on', b.getAttribute('data-mode')===next);
+      });
+      paint();
+      // 自动进入休息倒计时
+      state.endsAt=Date.now()+state.remain;
+      state.running=true;
+      paint();
+      state.raf=requestAnimationFrame(tick);
+    } else {
+      state.mode='focus';
+      state.total=minutesFor('focus')*60*1000;
+      state.remain=state.total;
+      Array.prototype.forEach.call(el.tabs.children,function(b){
+        b.classList.toggle('on', b.getAttribute('data-mode')==='focus');
+      });
+      beep(); toast('休息结束 · 回到专注','#7fd8bd');
+      paint();
+    }
+  }
+
+  function skip(){
+    if(state.mode==='focus'){
+      // 跳过不记入完成数
+      state.mode='short'; state.total=minutesFor('short')*60*1000;
+    } else {
+      state.mode='focus'; state.total=minutesFor('focus')*60*1000;
+    }
+    state.running=false; cancelAnimationFrame(state.raf);
+    state.remain=state.total;
+    Array.prototype.forEach.call(el.tabs.children,function(b){
+      b.classList.toggle('on', b.getAttribute('data-mode')===state.mode);
+    });
+    paint();
+  }
+
+  function renderLog(){
+    var list=loadLog(), today=todayKey();
+    var todayItems=list.filter(function(it){ return todayKey(new Date(it.ts))===today; });
+    var pomos=todayItems.filter(function(it){return it.mode==='focus';});
+    var mins=pomos.reduce(function(a,b){return a+(b.min||0);},0);
+    el.cntPomo.textContent=pomos.length;
+    el.cntMin.textContent=mins;
+    if(!todayItems.length){
+      el.log.innerHTML='<li class="empty">今天还没有完成的番茄</li>';
+      return;
+    }
+    var html='';
+    todayItems.slice(0,12).forEach(function(it){
+      var d=new Date(it.ts);
+      var hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+      html+='<li><span class="t">'+hh+'</span><span class="name">'+
+            (it.task?escapeHtml(it.task):(it.mode==='focus'?'（未命名任务）':'休息'))+
+            '</span><span class="len">'+(it.mode==='focus'?it.min+'′':'休息')+'</span></li>';
+    });
+    el.log.innerHTML=html;
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function readSettingsFromInputs(){
+    settings.focus=Math.max(1,Math.min(120,parseInt(el.dFocus.value,10)||25));
+    settings.short=Math.max(1,Math.min(60,parseInt(el.dShort.value,10)||5));
+    settings.long=Math.max(1,Math.min(90,parseInt(el.dLong.value,10)||15));
+    settings.every=Math.max(2,Math.min(10,parseInt(el.dEvery.value,10)||4));
+    el.dFocus.value=settings.focus; el.dShort.value=settings.short;
+    el.dLong.value=settings.long; el.dEvery.value=settings.every;
+    saveSettings();
+    if(!state.running){
+      state.total=minutesFor(state.mode)*60*1000;
+      state.remain=state.total;
+    }
+    paint();
+  }
+
+  el.startBtn.addEventListener('click',function(){
+    if(state.running) pause(); else start();
+  });
+  el.resetBtn.addEventListener('click',reset);
+  el.skipBtn.addEventListener('click',skip);
+  el.tabs.addEventListener('click',function(e){
+    var b=e.target.closest('.tab');
+    if(!b) return;
+    if(state.running){ toast('先暂停再切换模式'); return; }
+    setMode(b.getAttribute('data-mode'));
+  });
+  el.taskInput.addEventListener('input',function(){ el.currentTask.textContent=this.value.trim(); });
+  [el.dFocus,el.dShort,el.dLong,el.dEvery].forEach(function(inp){
+    inp.addEventListener('change',readSettingsFromInputs);
+  });
+  document.getElementById('clearLog').addEventListener('click',function(){
+    if(!confirm('清空全部番茄记录？')) return;
+    saveLog([]); renderLog(); toast('记录已清空');
+  });
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target.tagName||'').toLowerCase();
+    if(tag==='input'||tag==='textarea') return;
+    if(e.code==='Space'){ e.preventDefault(); state.running?pause():start(); }
+    else if(e.key==='r'||e.key==='R'){ reset(); }
+    else if(e.key==='s'||e.key==='S'){ skip(); }
+  });
+
+  if(!LS_OK){
+    var warn=document.createElement('div');
+    warn.style.cssText='font-size:11px;color:#6b5741;margin-top:10px;text-align:center;font-family:-apple-system,sans-serif';
+    warn.textContent='当前环境禁用了本地存储，记录不会跨刷新保存';
+    document.body.appendChild(warn);
+  }
+
+  (function init(){
+    loadSettings();
+    el.dFocus.value=settings.focus; el.dShort.value=settings.short;
+    el.dLong.value=settings.long; el.dEvery.value=settings.every;
+    var now=new Date();
+    el.dayLabel.textContent=(now.getMonth()+1)+'月'+now.getDate()+'日';
+    state.total=minutesFor('focus')*60*1000;
+    state.remain=state.total;
+    paint();
+    renderLog();
+  })();
+})();
+</script>
+</body>
+</html>
